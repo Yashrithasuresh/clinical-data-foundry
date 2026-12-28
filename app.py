@@ -1,13 +1,32 @@
 import json
-from contextlib import contextmanager
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from demo_data import write_demo
+from contextlib import asynccontextmanager, contextmanager
 from typing import Literal
 import duckdb
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from pipeline import STATE, ROOT, COHORT
+from pipeline import STATE, ROOT, COHORT, build
 
-app = FastAPI(title="Clinical Data Foundry")
+HOSTED = os.getenv("RENDER") == "true"
+if HOSTED:
+    STATE = STATE / "hosted-demo"
+
+
+@asynccontextmanager
+async def lifespan(application):
+    if HOSTED:
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            write_demo(folder)
+            build(folder, STATE)
+    yield
+
+
+app = FastAPI(title="Clinical Data Foundry", lifespan=lifespan)
 
 
 @contextmanager
@@ -24,6 +43,7 @@ def result(count):
     return {"status": "suppressed"} if count < 10 else {"status": "released", "count": count}
 
 
+@app.head("/", include_in_schema=False)
 @app.get("/")
 def dashboard():
     return FileResponse(ROOT / "index.html")
@@ -33,7 +53,7 @@ def dashboard():
 def release():
     with database() as db:
         version, report = db.execute("select * from manifest").fetchone()
-        return {"version": version, "sources": json.loads(report)}
+        return {"hosted_demo": HOSTED, "version": version, "sources": json.loads(report)}
 
 
 @app.get("/api/research")

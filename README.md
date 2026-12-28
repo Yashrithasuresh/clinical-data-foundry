@@ -1,8 +1,10 @@
-﻿# Clinical Data Foundry
+# Clinical Data Foundry
 
 A local research dashboard for the Dumroo Mini Clinical Data Platform challenge. It turns four synthetic clinical CSVs into a DuckDB database that researchers can query for patient counts. The pipeline records why it rejects a row, and the dashboard lets reviewers inspect the cleaning totals for each source.
 
 **66 patients** in the supplied dataset met the study criteria. Each had a diabetes diagnosis (SNOMED `44054006`) at any time, was at least 18 on the earliest metformin start date, and had an HbA1c result (LOINC `4548-4`) **above 5.7% on a later calendar day**. The pipeline computes the result for each input folder.
+
+[Open the live dashboard](https://clinical-data-foundry.onrender.com) uses a separate 12-patient synthetic fixture. Ten patients qualify there. Render rebuilds the fixture on startup and the first visit after inactivity can take a minute.
 
 [Watch the short demo](demo.gif) · [Read the design, limitations, and AI log](SUBMISSION.md)
 
