@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from pipeline import STATE, ROOT, COHORT, build
 
 HOSTED = os.getenv("RENDER") == "true"
+release_path = Path(os.getenv("AGGREGATE_RELEASE_PATH", "/etc/secrets/aggregate_release.json"))
+PUBLIC = json.loads(release_path.read_text(encoding="utf-8-sig")) if HOSTED else None
 if HOSTED:
     STATE = STATE / "hosted-demo"
 
@@ -51,15 +53,44 @@ def dashboard():
 
 @app.get("/api/release")
 def release():
+    if PUBLIC:
+        return {"hosted_demo": False, "version": PUBLIC["version"], "sources": PUBLIC["sources"]}
     with database() as db:
         version, report = db.execute("select * from manifest").fetchone()
         return {"hosted_demo": HOSTED, "version": version, "sources": json.loads(report)}
 
 
 @app.get("/api/research")
-def research():
+def research(above: float = 5.7):
+    if PUBLIC:
+        return band_count(PUBLIC["groups"]["study"], above)
     with database() as db:
-        return result(db.execute("select count(*) from (" + COHORT + ")").fetchone()[0])
+        return result(db.execute("select count(*) from (" + COHORT.replace("o.value>5.7", "o.value>?") + ")", [above]).fetchone()[0])
+
+
+def band_count(bands, threshold):
+    if threshold not in [cut for cut, _ in bands if cut is not None]:
+        raise HTTPException(422, "Choose one of the published thresholds for this measurement.")
+    return result(sum(size for cut, size in bands if cut is not None and cut >= threshold))
+
+
+@app.get("/api/options")
+def options():
+    if not PUBLIC:
+        return {"public": False}
+    groups = PUBLIC["groups"]
+    return {"public": True, "diagnosis": sorted(groups["diagnosis"]), "drug": sorted(groups["drug"]),
+            "lab": {code:[cut for cut, _ in bands if cut is not None] for code,bands in groups["lab"].items()},
+            "study": [cut for cut, _ in groups["study"] if cut is not None]}
+
+
+@app.get("/api/validation")
+def validation():
+    if not HOSTED:
+        raise HTTPException(404, "Run pytest for the local validation fixture.")
+    with database() as db:
+        return {"dataset":"Separate synthetic validation fixture", "decisions":dict(db.execute(
+            "select reason,count(*) from audit group by reason").fetchall())}
 
 
 class Query(BaseModel):
@@ -73,6 +104,11 @@ class Query(BaseModel):
 def count(query: Query):
     if (query.field == "lab") != (query.above is not None):
         raise HTTPException(422, "A numerical threshold applies only to lab queries and is required there.")
+    if PUBLIC:
+        groups = PUBLIC["groups"]
+        if query.field == "lab":
+            return band_count(groups["lab"].get(query.term, []), query.above)
+        return result(groups[query.field].get(query.term.lower(), 0))
     clauses = {"diagnosis":"from conditions where code=?", "drug":"from medications where contains(string_split(drug,' / '),lower(?))", "lab":"from observations where code=? and kind='numeric' and value>?"}
     args = [query.term] if query.above is None else [query.term, query.above]
     with database() as db:

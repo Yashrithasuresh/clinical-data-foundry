@@ -4,7 +4,7 @@ A local research dashboard for the Dumroo Mini Clinical Data Platform challenge.
 
 **66 patients** in the supplied dataset met the study criteria. Each had a diabetes diagnosis (SNOMED `44054006`) at any time, was at least 18 on the earliest metformin start date, and had an HbA1c result (LOINC `4548-4`) **above 5.7% on a later calendar day**. The pipeline computes the result for each input folder.
 
-[Open the live dashboard](https://clinical-data-foundry.onrender.com) uses a separate 12-patient synthetic fixture. Ten patients qualify there. Render rebuilds the fixture on startup and the first visit after inactivity can take a minute.
+[Open the live dashboard](https://clinical-data-foundry.onrender.com) to explore the official dataset. The public API queries aggregate bands generated from the full private release. Select a supported HbA1c threshold to recalculate the study count. Every published band contains at least ten distinct patients. Patient-level files stay local. Bad-input checks run on a separate synthetic fixture. Regenerate the aggregate index with `python export_release.py` after a full local build.
 
 [Watch the short demo](demo.gif) · [Read the design, limitations, and AI log](SUBMISSION.md)
 
@@ -47,7 +47,7 @@ Open the [local dashboard](http://127.0.0.1:8000) or try requests in the [intera
 | --- | --- |
 | Open the dashboard | The study result counts each qualifying patient once. |
 | Select **Drug**, enter `metformin`, and run the count | The supplied data returns 215 distinct recipients. The research preset applies additional age, diagnosis, and follow-up criteria. |
-| Select **Lab**, enter `4548-4`, and set the threshold to `999` | The dashboard withholds the result. All patient counts below 10, including zero, receive the same suppression response. |
+| Select **Drug** and enter an ingredient absent from the release | The dashboard withholds the result. All patient counts below 10, including zero, receive the same suppression response. |
 | Expand **Review cleaning decisions** | Inspect accepted rows by source and reasons for removal, including 1,249 exact duplicate observations in the supplied data. |
 
 ## How a release works

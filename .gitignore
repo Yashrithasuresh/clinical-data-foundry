@@ -5,3 +5,4 @@ __pycache__/
 *.csv
 *.duckdb*
 
+aggregate_release.json
